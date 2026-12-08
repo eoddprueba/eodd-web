@@ -33,6 +33,9 @@
     background: rgba(8, 16, 40, .78); color: #9ba7d8; border: 1px solid #2f3a63; border-radius: 999px; padding: .35rem .8rem; font-size: .72rem;
     text-decoration: none; opacity: .55; }
   #fuera:hover { opacity: 1; color: #e9edff; }
+  #nueva { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom, 0px)); z-index: 5; display: none;
+    background: #35d6f0; color: #04101f; border: 0; border-radius: 999px; padding: .65rem 1.2rem; font-weight: 600; font-size: .95rem; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+  #nueva.ver { display: block; }
   #sinred { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; text-align: center;
     padding: 2rem; background: #070b1f; z-index: 4; }
   #sinred.ver { display: flex; }
@@ -49,6 +52,7 @@
   <p>Abriendo EODD…</p>
 </div>
 <a id="fuera" href="https://k8gtmesrdxvovwnxme25rj.streamlit.app/" target="_blank" rel="noopener">Abrir en el navegador</a>
+<button id="nueva" type="button">Hay una versión nueva · Actualizar</button>
 <div id="sinred">
   <h2 style="margin:0">Sin conexión</h2>
   <p style="margin:0;color:#9ba7d8">EODD necesita internet para traer tus datos. Cuando vuelvas a tener cobertura, pulsa el botón.</p>
@@ -56,14 +60,22 @@
 </div>
 <script>
 (function () {
-  var PANEL = 'https://k8gtmesrdxvovwnxme25rj.streamlit.app/';
+  // Dirección del panel por defecto; cada enlace de acceso (#panel=…&llave=…) puede traer la suya.
+  var PANEL_POR_DEFECTO = 'https://k8gtmesrdxvovwnxme25rj.streamlit.app/';
   var f = document.getElementById('panel'), c = document.getElementById('carga'), n = document.getElementById('sinred');
-  // Enlace de acceso personal: se crea desde el propio panel (📱 Acceso rápido desde el móvil) y llega aquí como #llave=…
+  function leer(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  // Solo se aceptan paneles de Streamlit (evita que un enlace manipulado meta otra página dentro de tu app).
+  function panelValido(u) { return /^https:\/\/[a-z0-9-]+\.streamlit\.app\/?$/i.test(u || ''); }
+  // El enlace de acceso se crea desde el propio panel (📱 Acceso rápido desde el móvil) y llega como #panel=…&llave=…
   // El «#» no se envía a ningún servidor; la llave se guarda solo en este móvil y se quita de la barra de direcciones.
-  function leer() { try { return localStorage.getItem('eodd_llave') || ''; } catch (e) { return ''; } }
-  var m = /[#&]llave=([A-Za-z0-9_\-]{20,200})/.exec(location.hash);
-  if (m) { try { localStorage.setItem('eodd_llave', m[1]); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); }
-  var llave = leer();
+  var h = location.hash.replace(/^#/, ''), p = {};
+  h.split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) p[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+  if (p.llave && /^[A-Za-z0-9_\-]{20,200}$/.test(p.llave)) guardar('eodd_llave', p.llave);
+  if (p.panel && panelValido(p.panel)) guardar('eodd_panel', p.panel.replace(/\/?$/, '/'));
+  if (h) history.replaceState(null, '', location.pathname + location.search);
+  var llave = leer('eodd_llave'), almacenado = leer('eodd_panel');
+  var PANEL = panelValido(almacenado) ? almacenado : PANEL_POR_DEFECTO;
   f.src = PANEL + '?embed=true' + (llave ? '&llave=' + encodeURIComponent(llave) : '');
   document.getElementById('fuera').href = PANEL + (llave ? '?llave=' + encodeURIComponent(llave) : '');
   function ocultarCarga() { c.classList.add('fuera'); }
@@ -73,7 +85,23 @@
   window.addEventListener('online', function () { red(); f.src = f.src; });
   window.addEventListener('offline', red); red();
   document.getElementById('reintentar').addEventListener('click', function () { if (navigator.onLine) { n.classList.remove('ver'); f.src = f.src; } });
-  if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+  if ('serviceWorker' in navigator) {
+    var boton = document.getElementById('nueva'), recargado = false;
+    function avisar(reg) { if (reg.waiting) { boton.classList.add('ver'); boton.onclick = function () { reg.waiting.postMessage('ACTUALIZAR'); }; } }
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (recargado) return; recargado = true; location.reload(); });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        avisar(reg);
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing; if (!nw) return;
+          nw.addEventListener('statechange', function () { if (nw.state === 'installed' && navigator.serviceWorker.controller) avisar(reg); });
+        });
+        function buscar() { reg.update().catch(function () {}); }
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') buscar(); });
+        setInterval(buscar, 30 * 60 * 1000);
+      }).catch(function () {});
+    });
+  }
 })();
 </script>
 </body>
