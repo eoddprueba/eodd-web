@@ -1,5 +1,5 @@
 // Servicio mínimo: guarda la «cáscara» de la app para que abra al instante y avise si no hay conexión.
-const VERSION = "eodd-app-1";
+const VERSION = "eodd-app-2";
 const CASCARA = ["./", "index.html", "manifest.webmanifest", "icono-192.png", "icono-512.png", "../fuentes.css"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CASCARA)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

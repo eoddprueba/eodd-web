@@ -41,7 +41,7 @@
 </style>
 </head>
 <body>
-<iframe id="panel" title="EODD" src="https://k8gtmesrdxvovwnxme25rj.streamlit.app/?embed=true"
+<iframe id="panel" title="EODD" referrerpolicy="no-referrer"
         allow="microphone; autoplay; clipboard-write; fullscreen"></iframe>
 <div id="carga" role="status" aria-live="polite">
   <img src="icono-192.png" alt="" width="96" height="96">
@@ -56,7 +56,16 @@
 </div>
 <script>
 (function () {
+  var PANEL = 'https://k8gtmesrdxvovwnxme25rj.streamlit.app/';
   var f = document.getElementById('panel'), c = document.getElementById('carga'), n = document.getElementById('sinred');
+  // Enlace de acceso personal: se crea desde el propio panel (📱 Acceso rápido desde el móvil) y llega aquí como #llave=…
+  // El «#» no se envía a ningún servidor; la llave se guarda solo en este móvil y se quita de la barra de direcciones.
+  function leer() { try { return localStorage.getItem('eodd_llave') || ''; } catch (e) { return ''; } }
+  var m = /[#&]llave=([A-Za-z0-9_\-]{20,200})/.exec(location.hash);
+  if (m) { try { localStorage.setItem('eodd_llave', m[1]); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); }
+  var llave = leer();
+  f.src = PANEL + '?embed=true' + (llave ? '&llave=' + encodeURIComponent(llave) : '');
+  document.getElementById('fuera').href = PANEL + (llave ? '?llave=' + encodeURIComponent(llave) : '');
   function ocultarCarga() { c.classList.add('fuera'); }
   f.addEventListener('load', function () { setTimeout(ocultarCarga, 600); });
   setTimeout(ocultarCarga, 12000);   // por si el panel tarda en «despertar»: se ve igualmente el marco
